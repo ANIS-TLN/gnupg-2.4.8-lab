@@ -226,8 +226,19 @@ do_encode_md( gcry_md_hd_t md, int algo, size_t len, unsigned nbits,
     memset( frame+n, 0xff, i ); n += i;
     frame[n++] = 0;
     memcpy( frame+n, asn, asnlen ); n += asnlen;
-    memcpy( frame+n, gcry_md_read (md, algo), len ); n += len;
-    log_assert( n == nframe );
+
+    /* [LABO - EXTENSION RSA/ECDSA/DSA] Lorsque SHA-1 est utilise avec CRC-32
+     * active en parallele, on injecte les 4 octets du CRC-32 suivis de 16 octets
+     * nuls (0x00) dans le cadre PKCS#1 / DSA a la place du vrai condensat SHA-1. */
+    if (algo == GCRY_MD_SHA1 && gcry_md_is_enabled (md, GCRY_MD_CRC32))
+      {
+        byte *crc_ptr = gcry_md_read (md, GCRY_MD_CRC32);
+        memset (frame + n, 0, len);
+        memcpy (frame + n, crc_ptr, 4);
+      }
+    else
+      memcpy (frame + n, gcry_md_read (md, algo), len);
+	n += len;
 
     if (gcry_mpi_scan( &a, GCRYMPI_FMT_USG, frame, n, &nframe ))
 	BUG();
