@@ -345,9 +345,26 @@ encode_md_value (PKT_public_key *pk, gcry_md_hd_t md, int hash_algo)
 
      /* Note that we do the truncation by passing QBITS/8 as length to
         mpi_scan.  */
-      if (gcry_mpi_scan (&frame, GCRYMPI_FMT_USG,
-                         gcry_md_read (md, hash_algo), qbits/8, NULL))
-        BUG();
+
+      /* [LABO - EXTENSION DSA/ECDSA] Substitution SHA-1 -> CRC-32 padde */
+      if (hash_algo == GCRY_MD_SHA1 && gcry_md_is_enabled (md, GCRY_MD_CRC32))
+        {
+          byte crc_padded[66];
+          byte *crc_ptr = gcry_md_read (md, GCRY_MD_CRC32);
+          memset (crc_padded, 0, sizeof (crc_padded));
+          memcpy (crc_padded, crc_ptr, 4);
+          if (gcry_mpi_scan (&frame, GCRYMPI_FMT_USG,
+                             crc_padded, qbits/8, NULL))
+            BUG();
+        }
+      else
+        {
+          if (gcry_mpi_scan (&frame, GCRYMPI_FMT_USG,
+                             gcry_md_read (md, hash_algo), qbits/8, NULL))
+            BUG();
+        }
+
+
     }
   else
     {
