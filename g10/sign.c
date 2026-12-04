@@ -440,18 +440,19 @@ do_sign (ctrl_t ctrl, PKT_public_key *pksk, PKT_signature *sig,
         mdalgo = gcry_md_get_algo (md);
     }
 
-  if ((signhints & SIGNHINT_KEYSIG) && !(signhints & SIGNHINT_SELFSIG)
-      && mdalgo == GCRY_MD_SHA1
-      && !opt.flags.allow_weak_key_signatures)
-    {
-      /* We do not allow the creation of third-party key signatures
-       * using SHA-1 because we also reject them when verifying.  Note
-       * that this will render dsa1024 keys unsuitable for such
-       * keysigs and in turn the WoT. */
-      print_sha1_keysig_rejected_note ();
-      err = gpg_error (GPG_ERR_DIGEST_ALGO);
-      goto leave;
-    }
+/* [LABO] Contournement de la protection anti-SHA-1 cote signature.
+ * On autorise la creation de signatures tierces en SHA-1 pour
+ * permettre la simulation de l'attaque. */
+/* (bloc original commente)
+if ((signhints & SIGNHINT_KEYSIG) && !(signhints & SIGNHINT_SELFSIG)
+    && mdalgo == GCRY_MD_SHA1
+    && !opt.flags.allow_weak_key_signatures)
+{
+    print_sha1_keysig_rejected_note ();
+    err = gpg_error (GPG_ERR_DIGEST_ALGO);
+    goto leave;
+}
+*/
 
   /* Check compliance but always allow for key revocations. */
   if (!IS_KEY_REV (sig)
@@ -1826,10 +1827,8 @@ make_keysig_packet (ctrl_t ctrl,
       (ecdsa_qbits_from_Q (gcry_mpi_get_nbits (pksk->pkey[1]))/8);
   else if (pksk->pubkey_algo == PUBKEY_ALGO_EDDSA)
     {
-      if (gcry_mpi_get_nbits (pksk->pkey[1]) > 256)
-        digest_algo = DIGEST_ALGO_SHA512;
-      else
-        digest_algo = DIGEST_ALGO_SHA256;
+      /* [LABO] Forcer SHA-1 pour EdDSA (au lieu de SHA-256/SHA-512) */
+      digest_algo = DIGEST_ALGO_SHA1;
     }
   else /* Use the default.  */
     digest_algo = DEFAULT_DIGEST_ALGO;
